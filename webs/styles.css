@@ -14,6 +14,8 @@
   --color-late-text: #92400e;
   --color-pending-bg: #f3f4f6;
   --color-pending-text: #4b5563;
+  --color-danger: #b91c1c;
+  --color-danger-hover: #991b1b;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -153,8 +155,33 @@ tbody th[scope="row"] {
   outline-offset: 2px;
 }
 
-/* Date picker dialog for marking a delivery. */
-#delivery-dialog {
+/* Undo button inside marked cells: small, text-only, visually distinguished
+   as a destructive action. */
+.cell-undo {
+  margin-left: var(--space-2);
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--color-danger);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.cell-undo:hover {
+  text-decoration: underline;
+}
+
+.cell-undo:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Date picker dialog for marking a delivery, and the undo confirmation
+   dialog. */
+#delivery-dialog,
+#undo-dialog {
   width: calc(100% - 2 * var(--space-4));
   max-width: 360px;
   padding: var(--space-6);
@@ -164,13 +191,19 @@ tbody th[scope="row"] {
   color: var(--color-text);
 }
 
-#delivery-dialog::backdrop {
+#delivery-dialog::backdrop,
+#undo-dialog::backdrop {
   background-color: rgb(0 0 0 / 0.4);
 }
 
-#delivery-form h3 {
+#delivery-form h3,
+#undo-dialog h3 {
   margin: 0 0 var(--space-4);
   font-size: 1.125rem;
+}
+
+#undo-dialog-text {
+  margin: 0 0 var(--space-4);
 }
 
 #delivery-form label {
@@ -201,7 +234,8 @@ tbody th[scope="row"] {
 }
 
 .button-primary,
-.button-secondary {
+.button-secondary,
+.button-danger {
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-sm);
   font: inherit;
@@ -229,8 +263,19 @@ tbody th[scope="row"] {
   background-color: var(--color-bg);
 }
 
+.button-danger {
+  background-color: var(--color-danger);
+  border: 1px solid var(--color-danger);
+  color: #ffffff;
+}
+
+.button-danger:hover {
+  background-color: var(--color-danger-hover);
+}
+
 .button-primary:focus-visible,
-.button-secondary:focus-visible {
+.button-secondary:focus-visible,
+.button-danger:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }

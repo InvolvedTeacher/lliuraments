@@ -51,6 +51,12 @@ function postDelivery(base, body) {
   });
 }
 
+function deleteDelivery(base, studentId, practiceId) {
+  return fetch(`${base}/api/deliveries/${studentId}/${practiceId}`, {
+    method: "DELETE",
+  });
+}
+
 test("GET /api/data returns the snapshot; unknown /api route returns 404", async (t) => {
   // Temporary copy of the data; the real data file is never modified.
   const dir = await mkdtemp(join(tmpdir(), "lliuraments-api-"));
@@ -212,4 +218,71 @@ test("POST /api/deliveries: second mark of the same pair → 409, data unchanged
   assert.deepEqual(persisted.deliveries, [
     { studentId: 1, practiceId: 1, date: "2026-03-12" },
   ]);
+});
+
+test("DELETE /api/deliveries/:studentId/:practiceId: existing pair → 200 with the full updated data, persisted", async (t) => {
+  const { base, dataFile } = await startTestServer(t, structuredClone(FIXTURE));
+
+  // Mark a delivery first so the pair exists.
+  const marked = await postDelivery(base, {
+    studentId: 1,
+    practiceId: 1,
+    date: "2026-03-12",
+  });
+  assert.equal(marked.status, 200);
+
+  const response = await deleteDelivery(base, 1, 1);
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.ok(Array.isArray(data.practices), "practices must be an array");
+  assert.ok(Array.isArray(data.students), "students must be an array");
+  assert.ok(Array.isArray(data.deliveries), "deliveries must be an array");
+  assert.deepEqual(data.deliveries, [], "the delivery must be removed");
+
+  // The removal is persisted in the temporary data file.
+  const persisted = JSON.parse(await readFile(dataFile, "utf8"));
+  assert.deepEqual(persisted.deliveries, []);
+});
+
+test("DELETE /api/deliveries/:studentId/:practiceId: unknown pair → 404 with an error body", async (t) => {
+  const { base, dataFile } = await startTestServer(t, structuredClone(FIXTURE));
+
+  const response = await deleteDelivery(base, 999, 999);
+  assert.equal(response.status, 404);
+  const errorBody = await response.json();
+  assert.equal(typeof errorBody.error, "string");
+  assert.ok(errorBody.error.length > 0);
+
+  // Nothing changed.
+  const persisted = JSON.parse(await readFile(dataFile, "utf8"));
+  assert.deepEqual(persisted.deliveries, []);
+});
+
+test("DELETE /api/deliveries/:studentId/:practiceId: non-integer id → 400 with an error body", async (t) => {
+  const { base, dataFile } = await startTestServer(t, structuredClone(FIXTURE));
+
+  const invalidPaths = [
+    ["abc", "1"],
+    ["1", "abc"],
+    ["1.5", "1"],
+    ["1", "2.5"],
+    ["", "1"],
+    ["1", ""],
+  ];
+
+  for (const [studentId, practiceId] of invalidPaths) {
+    const response = await deleteDelivery(base, studentId, practiceId);
+    assert.equal(
+      response.status,
+      400,
+      `expected 400 for /api/deliveries/${studentId}/${practiceId}`
+    );
+    const errorBody = await response.json();
+    assert.equal(typeof errorBody.error, "string");
+    assert.ok(errorBody.error.length > 0);
+  }
+
+  // Nothing changed.
+  const persisted = JSON.parse(await readFile(dataFile, "utf8"));
+  assert.deepEqual(persisted.deliveries, []);
 });

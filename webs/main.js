@@ -24,9 +24,14 @@ const dialog = document.getElementById("delivery-dialog");
 const deliveryForm = document.getElementById("delivery-form");
 const deliveryDateInput = document.getElementById("delivery-date");
 const deliveryCancelButton = document.getElementById("delivery-cancel");
+const undoDialog = document.getElementById("undo-dialog");
+const undoConfirmButton = document.getElementById("undo-confirm");
+const undoCancelButton = document.getElementById("undo-cancel");
 
 // The (studentId, practiceId) pair currently being marked, or null.
 let pendingTarget = null;
+// The (studentId, practiceId) pair currently being undone, or null.
+let undoTarget = null;
 
 function showMessage(text) {
   statusMessage.textContent = text;
@@ -169,7 +174,8 @@ function renderGrid(data) {
         button.append(badge);
         td.append(button);
       } else {
-        // Locked cells: the state and the date are shown, no way to edit.
+        // Locked cells: the state and the date are shown; the only way to
+        // change them is the undo button, which asks for confirmation.
         const badge = document.createElement("span");
         badge.className = `badge badge-${state}`;
         badge.textContent = STATE_LABELS[state];
@@ -180,6 +186,13 @@ function renderGrid(data) {
           date.textContent = formatDate(delivery.date);
           td.append(date);
         }
+        const undoButton = document.createElement("button");
+        undoButton.type = "button";
+        undoButton.className = "cell-undo";
+        undoButton.dataset.studentId = String(student.id);
+        undoButton.dataset.practiceId = String(practice.id);
+        undoButton.textContent = "Desfer";
+        td.append(undoButton);
       }
       row.append(td);
     }
@@ -264,6 +277,42 @@ async function saveDelivery(event) {
   }
 }
 
+// Opens the confirmation dialog for undoing a delivery.
+function openUndoDialog(studentId, practiceId) {
+  undoTarget = { studentId, practiceId };
+  undoDialog.showModal();
+  undoConfirmButton.focus();
+}
+
+function closeUndoDialog() {
+  undoTarget = null;
+  undoDialog.close();
+}
+
+// Sends the DELETE to the API and redraws the page with the data the server
+// responded with (no reload): the cell goes back to pending.
+async function confirmUndo() {
+  if (!undoTarget) {
+    return;
+  }
+  const target = undoTarget;
+  try {
+    const response = await fetch(
+      `/api/deliveries/${target.studentId}/${target.practiceId}`,
+      { method: "DELETE" }
+    );
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const data = await response.json();
+    closeUndoDialog();
+    renderGrid(data);
+  } catch {
+    closeUndoDialog();
+    showMessage("No s'han pogut desfer el lliurament.");
+  }
+}
+
 // Event delegation: only pending cells carry a button, so clicking a locked
 // cell does nothing.
 tbody.addEventListener("click", (event) => {
@@ -274,7 +323,18 @@ tbody.addEventListener("click", (event) => {
   openDeliveryDialog(Number(button.dataset.studentId), Number(button.dataset.practiceId));
 });
 
+// Event delegation: only marked cells carry an undo button.
+tbody.addEventListener("click", (event) => {
+  const button = event.target.closest("button.cell-undo");
+  if (!button) {
+    return;
+  }
+  openUndoDialog(Number(button.dataset.studentId), Number(button.dataset.practiceId));
+});
+
 deliveryForm.addEventListener("submit", saveDelivery);
 deliveryCancelButton.addEventListener("click", closeDeliveryDialog);
+undoConfirmButton.addEventListener("click", confirmUndo);
+undoCancelButton.addEventListener("click", closeUndoDialog);
 
 loadData();

@@ -221,6 +221,61 @@ async function handleCreateDelivery(req, res, dataFile) {
   sendJson(res, 200, updated);
 }
 
+// Returns true only when the value is a plain positive integer string,
+// e.g. "1" is valid, "1.5", "abc", "1e3" and "" are not.
+function isIntegerSegment(value) {
+  return /^\d+$/.test(value);
+}
+
+// DELETE /api/deliveries/:studentId/:practiceId: undoes a delivery. Reads
+// the data file on every request, saves atomically on success, and responds
+// with the full updated data. Errors change nothing.
+async function handleDeleteDelivery(req, res, dataFile, studentIdRaw, practiceIdRaw) {
+  // Keep the body guard consistent with POST even though DELETE has no body.
+  const rawBody = await readRequestBody(req);
+  if (rawBody === null) {
+    sendError(res, 400, "Request body is too large.");
+    return;
+  }
+
+  if (!isIntegerSegment(studentIdRaw) || !isIntegerSegment(practiceIdRaw)) {
+    sendError(res, 400, "studentId and practiceId must be integers.");
+    return;
+  }
+  const studentId = Number(studentIdRaw);
+  const practiceId = Number(practiceIdRaw);
+
+  let data;
+  try {
+    data = await readDataFile(dataFile);
+  } catch (error) {
+    sendError(res, 400, error.message);
+    return;
+  }
+
+  const index = data.deliveries.findIndex(
+    (d) => d.studentId === studentId && d.practiceId === practiceId
+  );
+  if (index === -1) {
+    sendError(res, 404, "No delivery exists for this pair.");
+    return;
+  }
+
+  const updated = {
+    ...data,
+    deliveries: data.deliveries.filter(
+      (d) => !(d.studentId === studentId && d.practiceId === practiceId)
+    ),
+  };
+  try {
+    await saveDataFile(dataFile, updated);
+  } catch {
+    sendError(res, 500, "The data file could not be saved.");
+    return;
+  }
+  sendJson(res, 200, updated);
+}
+
 export function createServer(dataFile = DEFAULT_DATA_FILE) {
   return createHttpServer(async (req, res) => {
     let pathname;
@@ -244,6 +299,13 @@ export function createServer(dataFile = DEFAULT_DATA_FILE) {
       if (req.method === "POST" && pathname === "/api/deliveries") {
         await handleCreateDelivery(req, res, dataFile);
         return;
+      }
+      if (req.method === "DELETE") {
+        const match = /^\/api\/deliveries\/([^/]*)\/([^/]*)$/.exec(pathname);
+        if (match) {
+          await handleDeleteDelivery(req, res, dataFile, match[1], match[2]);
+          return;
+        }
       }
       // Any other /api route is unknown.
       sendError(res, 404, "Unknown API route.");

@@ -90,5 +90,5 @@ Errors return `{ "error": "message" }` with proper status codes (400/404/409).
 2:[done] T02 Per-student totals — tasks/T02-per-student-totals.md (depends on T01)
 3:[done] T03 Per-practice totals — tasks/T03-per-practice-totals.md (depends on T01)
 4:[done] T04 Mark a delivery — tasks/T04-mark-a-delivery.md (depends on T01)
-5:[ready] T05 Undo a delivery — tasks/T05-undo-a-delivery.md (depends on T04)
+5:[done] T05 Undo a delivery — tasks/T05-undo-a-delivery.md (depends on T04)
 6:[ready] T06 Manage students and practices — tasks/T06-manage-students-and-practices.md (depends on T01)
