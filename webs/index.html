@@ -23,6 +23,32 @@
         </table>
       </div>
     </section>
+
+    <section class="card" aria-labelledby="add-student-title">
+      <h2 id="add-student-title">Afegeix un alumne</h2>
+      <form id="add-student-form">
+        <label for="add-student-name">Nom</label>
+        <input type="text" id="add-student-name" name="name" required>
+        <label for="add-student-group">Grup</label>
+        <input type="text" id="add-student-group" name="group">
+        <div class="form-actions">
+          <button type="submit" class="button-primary">Afegeix</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="add-practice-title">
+      <h2 id="add-practice-title">Afegeix una pràctica</h2>
+      <form id="add-practice-form">
+        <label for="add-practice-title-input">Títol</label>
+        <input type="text" id="add-practice-title-input" name="title" required>
+        <label for="add-practice-due-date">Data de lliurament</label>
+        <input type="date" id="add-practice-due-date" name="dueDate" required>
+        <div class="form-actions">
+          <button type="submit" class="button-primary">Afegeix</button>
+        </div>
+      </form>
+    </section>
   </main>
 
   <dialog id="delivery-dialog" aria-labelledby="delivery-dialog-title">
@@ -43,6 +69,26 @@
     <div class="dialog-actions">
       <button type="button" id="undo-confirm" class="button-danger">Desfer</button>
       <button type="button" id="undo-cancel" class="button-secondary">Cancel·lar</button>
+    </div>
+  </dialog>
+
+  <dialog id="edit-dialog" aria-labelledby="edit-dialog-title">
+    <form id="edit-form">
+      <h3 id="edit-dialog-title">Edita</h3>
+      <div id="edit-fields"></div>
+      <div class="dialog-actions">
+        <button type="submit" class="button-primary">Desa</button>
+        <button type="button" id="edit-cancel" class="button-secondary">Cancel·lar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="delete-dialog" role="alertdialog" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-text">
+    <h3 id="delete-dialog-title">Esborra</h3>
+    <p id="delete-dialog-text"></p>
+    <div class="dialog-actions">
+      <button type="button" id="delete-confirm" class="button-danger">Esborra</button>
+      <button type="button" id="delete-cancel" class="button-secondary">Cancel·lar</button>
     </div>
   </dialog>
 

@@ -27,11 +27,31 @@ const deliveryCancelButton = document.getElementById("delivery-cancel");
 const undoDialog = document.getElementById("undo-dialog");
 const undoConfirmButton = document.getElementById("undo-confirm");
 const undoCancelButton = document.getElementById("undo-cancel");
+const editDialog = document.getElementById("edit-dialog");
+const editForm = document.getElementById("edit-form");
+const editFields = document.getElementById("edit-fields");
+const editCancelButton = document.getElementById("edit-cancel");
+const deleteDialog = document.getElementById("delete-dialog");
+const deleteText = document.getElementById("delete-dialog-text");
+const deleteConfirmButton = document.getElementById("delete-confirm");
+const deleteCancelButton = document.getElementById("delete-cancel");
+const addStudentForm = document.getElementById("add-student-form");
+const addStudentNameInput = document.getElementById("add-student-name");
+const addStudentGroupInput = document.getElementById("add-student-group");
+const addPracticeForm = document.getElementById("add-practice-form");
+const addPracticeTitleInput = document.getElementById("add-practice-title-input");
+const addPracticeDueDateInput = document.getElementById("add-practice-due-date");
 
 // The (studentId, practiceId) pair currently being marked, or null.
 let pendingTarget = null;
 // The (studentId, practiceId) pair currently being undone, or null.
 let undoTarget = null;
+// The element currently being edited ({ kind, id }), or null.
+let editTarget = null;
+// The element currently being deleted ({ kind, id }), or null.
+let deleteTarget = null;
+// The last data received from the server, used to fill the edit dialog.
+let currentData = { practices: [], students: [], deliveries: [] };
 
 function showMessage(text) {
   statusMessage.textContent = text;
@@ -75,7 +95,19 @@ function todayIso() {
   return `${year}-${month}-${day}`;
 }
 
+// Builds a small text-only action button ("Edita" or "Esborra").
+function buildActionButton(text, action, id) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `row-action row-action-${action}`;
+  button.dataset.action = action;
+  button.dataset.id = String(id);
+  button.textContent = text;
+  return button;
+}
+
 function renderGrid(data) {
+  currentData = data;
   const practices = Array.isArray(data.practices) ? data.practices : [];
   const students = Array.isArray(data.students) ? data.students : [];
   const deliveries = Array.isArray(data.deliveries) ? data.deliveries : [];
@@ -93,7 +125,18 @@ function renderGrid(data) {
   for (const practice of practices) {
     const th = document.createElement("th");
     th.scope = "col";
-    th.textContent = practice.title;
+    const title = document.createElement("span");
+    title.className = "practice-title";
+    title.textContent = practice.title;
+    th.append(title);
+    // Below the title: the management actions, in a line of small text.
+    const actions = document.createElement("span");
+    actions.className = "practice-actions";
+    actions.append(
+      buildActionButton("Edita", "practice-edit", practice.id),
+      buildActionButton("Esborra", "practice-delete", practice.id)
+    );
+    th.append(actions);
     headerRow.append(th);
   }
   // Summary columns
@@ -154,7 +197,18 @@ function renderGrid(data) {
     const row = document.createElement("tr");
     const nameCell = document.createElement("th");
     nameCell.scope = "row";
-    nameCell.textContent = student.name;
+    const name = document.createElement("span");
+    name.className = "student-name";
+    name.textContent = student.name;
+    nameCell.append(name);
+    // Next to the name, on the same line: the management actions.
+    const actions = document.createElement("span");
+    actions.className = "student-actions";
+    actions.append(
+      buildActionButton("Edita", "student-edit", student.id),
+      buildActionButton("Esborra", "student-delete", student.id)
+    );
+    nameCell.append(actions);
     row.append(nameCell);
     for (const practice of practices) {
       const td = document.createElement("td");
@@ -313,6 +367,181 @@ async function confirmUndo() {
   }
 }
 
+// Builds a labeled field inside the edit dialog and appends it to the fields
+// container. Returns the input element.
+function buildEditField(id, labelText, type, value) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "form-field";
+  const label = document.createElement("label");
+  label.htmlFor = id;
+  label.textContent = labelText;
+  const input = document.createElement("input");
+  input.type = type;
+  input.id = id;
+  input.name = id;
+  input.value = value;
+  wrapper.append(label, input);
+  editFields.append(wrapper);
+  return input;
+}
+
+// Opens the edit dialog for a student or a practice, with its current values.
+function openEditDialog(kind, id) {
+  const item =
+    kind === "student"
+      ? currentData.students.find((s) => s.id === id)
+      : currentData.practices.find((p) => p.id === id);
+  if (!item) {
+    return;
+  }
+  editTarget = { kind, id };
+  editFields.replaceChildren();
+  let firstInput;
+  if (kind === "student") {
+    firstInput = buildEditField("edit-name", "Nom", "text", item.name);
+    buildEditField("edit-group", "Grup", "text", item.group ?? "");
+  } else {
+    firstInput = buildEditField("edit-title", "Títol", "text", item.title);
+    buildEditField("edit-due-date", "Data de lliurament", "date", item.dueDate);
+  }
+  editDialog.showModal();
+  firstInput.focus();
+}
+
+function closeEditDialog() {
+  editTarget = null;
+  editDialog.close();
+}
+
+// Sends the edit to the API and redraws the page with the data the server
+// responded with (no reload).
+async function saveEdit(event) {
+  event.preventDefault();
+  if (!editTarget) {
+    return;
+  }
+  const target = editTarget;
+  const body =
+    target.kind === "student"
+      ? {
+          name: document.getElementById("edit-name").value,
+          group: document.getElementById("edit-group").value,
+        }
+      : {
+          title: document.getElementById("edit-title").value,
+          dueDate: document.getElementById("edit-due-date").value,
+        };
+  const url =
+    target.kind === "student"
+      ? `/api/students/${target.id}`
+      : `/api/practices/${target.id}`;
+  try {
+    const response = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const data = await response.json();
+    closeEditDialog();
+    renderGrid(data);
+  } catch {
+    showMessage("No s'han pogut desar les dades.");
+  }
+}
+
+// Opens the confirmation dialog for deleting a student or a practice.
+function openDeleteDialog(kind, id) {
+  deleteTarget = { kind, id };
+  deleteText.textContent =
+    kind === "student"
+      ? "Segur que vols esborrar l'alumne?"
+      : "Segur que vols esborrar la pràctica?";
+  deleteDialog.showModal();
+  deleteConfirmButton.focus();
+}
+
+function closeDeleteDialog() {
+  deleteTarget = null;
+  deleteDialog.close();
+}
+
+// Sends the DELETE to the API and redraws the page with the data the server
+// responded with (no reload): the student or practice and its deliveries are
+// removed.
+async function confirmDelete() {
+  if (!deleteTarget) {
+    return;
+  }
+  const target = deleteTarget;
+  const url =
+    target.kind === "student"
+      ? `/api/students/${target.id}`
+      : `/api/practices/${target.id}`;
+  try {
+    const response = await fetch(url, { method: "DELETE" });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const data = await response.json();
+    closeDeleteDialog();
+    renderGrid(data);
+  } catch {
+    closeDeleteDialog();
+    showMessage("No s'han pogut esborrar les dades.");
+  }
+}
+
+// Sends the new student to the API and redraws the page with the data the
+// server responded with (no reload).
+async function addStudent(event) {
+  event.preventDefault();
+  try {
+    const response = await fetch("/api/students", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: addStudentNameInput.value,
+        group: addStudentGroupInput.value,
+      }),
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const data = await response.json();
+    addStudentForm.reset();
+    renderGrid(data);
+  } catch {
+    showMessage("No s'han pogut desar les dades.");
+  }
+}
+
+// Sends the new practice to the API and redraws the page with the data the
+// server responded with (no reload).
+async function addPractice(event) {
+  event.preventDefault();
+  try {
+    const response = await fetch("/api/practices", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: addPracticeTitleInput.value,
+        dueDate: addPracticeDueDateInput.value,
+      }),
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const data = await response.json();
+    addPracticeForm.reset();
+    renderGrid(data);
+  } catch {
+    showMessage("No s'han pogut desar les dades.");
+  }
+}
+
 // Event delegation: only pending cells carry a button, so clicking a locked
 // cell does nothing.
 tbody.addEventListener("click", (event) => {
@@ -332,9 +561,43 @@ tbody.addEventListener("click", (event) => {
   openUndoDialog(Number(button.dataset.studentId), Number(button.dataset.practiceId));
 });
 
+// Event delegation: the student management buttons next to each name.
+tbody.addEventListener("click", (event) => {
+  const button = event.target.closest("button.row-action");
+  if (!button) {
+    return;
+  }
+  const id = Number(button.dataset.id);
+  if (button.dataset.action === "student-edit") {
+    openEditDialog("student", id);
+  } else if (button.dataset.action === "student-delete") {
+    openDeleteDialog("student", id);
+  }
+});
+
+// Event delegation: the practice management buttons below each title.
+thead.addEventListener("click", (event) => {
+  const button = event.target.closest("button.row-action");
+  if (!button) {
+    return;
+  }
+  const id = Number(button.dataset.id);
+  if (button.dataset.action === "practice-edit") {
+    openEditDialog("practice", id);
+  } else if (button.dataset.action === "practice-delete") {
+    openDeleteDialog("practice", id);
+  }
+});
+
 deliveryForm.addEventListener("submit", saveDelivery);
 deliveryCancelButton.addEventListener("click", closeDeliveryDialog);
 undoConfirmButton.addEventListener("click", confirmUndo);
 undoCancelButton.addEventListener("click", closeUndoDialog);
+editForm.addEventListener("submit", saveEdit);
+editCancelButton.addEventListener("click", closeEditDialog);
+deleteConfirmButton.addEventListener("click", confirmDelete);
+deleteCancelButton.addEventListener("click", closeDeleteDialog);
+addStudentForm.addEventListener("submit", addStudent);
+addPracticeForm.addEventListener("submit", addPractice);
 
 loadData();

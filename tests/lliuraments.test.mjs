@@ -6,6 +6,7 @@ import {
   daysUntil,
   formatDate,
   isValidIsoDate,
+  nextId,
   practiceTotals,
   studentTotals,
 } from "../webs/lliuraments.js";
@@ -142,4 +143,18 @@ test("isValidIsoDate: impossible calendar date → false", () => {
   assert.equal(isValidIsoDate("2026-00-10"), false);
   assert.equal(isValidIsoDate("2026-04-31"), false);
   assert.equal(isValidIsoDate("2026-01-00"), false);
+});
+
+// nextId tests
+test("nextId: empty array → 1", () => {
+  assert.equal(nextId([]), 1);
+});
+
+test("nextId: non-contiguous ids → max + 1", () => {
+  const items = [{ id: 3 }, { id: 7 }, { id: 2 }];
+  assert.equal(nextId(items), 8);
+});
+
+test("nextId: single item → id + 1", () => {
+  assert.equal(nextId([{ id: 5 }]), 6);
 });

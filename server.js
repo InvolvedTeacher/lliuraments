@@ -7,7 +7,7 @@ import { existsSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
-import { isValidIsoDate } from "./webs/lliuraments.js";
+import { isValidIsoDate, nextId } from "./webs/lliuraments.js";
 
 const ROOT = resolve(fileURLToPath(import.meta.url), "..");
 const WEB_DIR = join(ROOT, "webs");
@@ -157,21 +157,8 @@ async function serveStaticFile(res, pathname) {
 // request, validates the body, saves atomically on success, and responds
 // with the full updated data. Errors change nothing.
 async function handleCreateDelivery(req, res, dataFile) {
-  const rawBody = await readRequestBody(req);
-  if (rawBody === null) {
-    sendError(res, 400, "Request body is too large.");
-    return;
-  }
-
-  let body;
-  try {
-    body = JSON.parse(rawBody);
-  } catch {
-    sendError(res, 400, "Request body is not valid JSON.");
-    return;
-  }
-  if (body === null || typeof body !== "object" || Array.isArray(body)) {
-    sendError(res, 400, "Request body must be a JSON object.");
+  const body = await parseJsonBody(req, res);
+  if (body === null) {
     return;
   }
 
@@ -276,6 +263,323 @@ async function handleDeleteDelivery(req, res, dataFile, studentIdRaw, practiceId
   sendJson(res, 200, updated);
 }
 
+// Reads and parses a JSON request body, rejecting bodies larger than 100 kB
+// and malformed JSON. Returns the parsed object, or null when the response
+// has already been sent with a 400 error.
+async function parseJsonBody(req, res) {
+  const rawBody = await readRequestBody(req);
+  if (rawBody === null) {
+    sendError(res, 400, "Request body is too large.");
+    return null;
+  }
+
+  let body;
+  try {
+    body = JSON.parse(rawBody);
+  } catch {
+    sendError(res, 400, "Request body is not valid JSON.");
+    return null;
+  }
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    sendError(res, 400, "Request body must be a JSON object.");
+    return null;
+  }
+  return body;
+}
+
+// Validates a student body: name is required and non-empty; group is
+// optional and must be a string when present. Returns the normalized
+// student fields, or an error message.
+function validateStudentBody(body) {
+  const { name, group } = body;
+  if (typeof name !== "string" || name.trim() === "") {
+    return { error: "name must be a non-empty string." };
+  }
+  if (group !== undefined && typeof group !== "string") {
+    return { error: "group must be a string." };
+  }
+  return {
+    student: {
+      name: name.trim(),
+      group: typeof group === "string" ? group.trim() : "",
+    },
+  };
+}
+
+// Validates a practice body: title is required and non-empty; dueDate must
+// be a valid YYYY-MM-DD calendar date. Returns the normalized practice
+// fields, or an error message.
+function validatePracticeBody(body) {
+  const { title, dueDate } = body;
+  if (typeof title !== "string" || title.trim() === "") {
+    return { error: "title must be a non-empty string." };
+  }
+  if (!isValidIsoDate(dueDate)) {
+    return { error: "dueDate must be a valid YYYY-MM-DD calendar date." };
+  }
+  return {
+    practice: { title: title.trim(), dueDate },
+  };
+}
+
+// POST /api/students: creates a student with the next integer id. Reads the
+// data file on every request, saves atomically on success, and responds with
+// the full updated data. Errors change nothing.
+async function handleCreateStudent(req, res, dataFile) {
+  const body = await parseJsonBody(req, res);
+  if (body === null) {
+    return;
+  }
+
+  const { student, error } = validateStudentBody(body);
+  if (error) {
+    sendError(res, 400, error);
+    return;
+  }
+
+  let data;
+  try {
+    data = await readDataFile(dataFile);
+  } catch (readError) {
+    sendError(res, 400, readError.message);
+    return;
+  }
+
+  const updated = {
+    ...data,
+    students: [...data.students, { id: nextId(data.students), ...student }],
+  };
+  try {
+    await saveDataFile(dataFile, updated);
+  } catch {
+    sendError(res, 500, "The data file could not be saved.");
+    return;
+  }
+  sendJson(res, 200, updated);
+}
+
+// PUT /api/students/:id: edits a student. Unknown id → 404. Reads the data
+// file on every request, saves atomically on success, and responds with the
+// full updated data. Errors change nothing.
+async function handleUpdateStudent(req, res, dataFile, idRaw) {
+  const body = await parseJsonBody(req, res);
+  if (body === null) {
+    return;
+  }
+
+  if (!isIntegerSegment(idRaw)) {
+    sendError(res, 400, "The student id must be an integer.");
+    return;
+  }
+  const id = Number(idRaw);
+
+  const { student, error } = validateStudentBody(body);
+  if (error) {
+    sendError(res, 400, error);
+    return;
+  }
+
+  let data;
+  try {
+    data = await readDataFile(dataFile);
+  } catch (readError) {
+    sendError(res, 400, readError.message);
+    return;
+  }
+
+  const index = data.students.findIndex((s) => s.id === id);
+  if (index === -1) {
+    sendError(res, 404, "Unknown student id.");
+    return;
+  }
+
+  const students = data.students.map((s, i) =>
+    i === index ? { ...s, ...student } : s
+  );
+  const updated = { ...data, students };
+  try {
+    await saveDataFile(dataFile, updated);
+  } catch {
+    sendError(res, 500, "The data file could not be saved.");
+    return;
+  }
+  sendJson(res, 200, updated);
+}
+
+// DELETE /api/students/:id: deletes a student and its deliveries (cascade).
+// Unknown id → 404. Reads the data file on every request, saves atomically
+// on success, and responds with the full updated data. Errors change nothing.
+async function handleDeleteStudent(req, res, dataFile, idRaw) {
+  // Keep the body guard consistent with POST even though DELETE has no body.
+  const rawBody = await readRequestBody(req);
+  if (rawBody === null) {
+    sendError(res, 400, "Request body is too large.");
+    return;
+  }
+
+  if (!isIntegerSegment(idRaw)) {
+    sendError(res, 400, "The student id must be an integer.");
+    return;
+  }
+  const id = Number(idRaw);
+
+  let data;
+  try {
+    data = await readDataFile(dataFile);
+  } catch (readError) {
+    sendError(res, 400, readError.message);
+    return;
+  }
+
+  const exists = data.students.some((s) => s.id === id);
+  if (!exists) {
+    sendError(res, 404, "Unknown student id.");
+    return;
+  }
+
+  const updated = {
+    ...data,
+    students: data.students.filter((s) => s.id !== id),
+    deliveries: data.deliveries.filter((d) => d.studentId !== id),
+  };
+  try {
+    await saveDataFile(dataFile, updated);
+  } catch {
+    sendError(res, 500, "The data file could not be saved.");
+    return;
+  }
+  sendJson(res, 200, updated);
+}
+
+// POST /api/practices: creates a practice with the next integer id. Reads
+// the data file on every request, saves atomically on success, and responds
+// with the full updated data. Errors change nothing.
+async function handleCreatePractice(req, res, dataFile) {
+  const body = await parseJsonBody(req, res);
+  if (body === null) {
+    return;
+  }
+
+  const { practice, error } = validatePracticeBody(body);
+  if (error) {
+    sendError(res, 400, error);
+    return;
+  }
+
+  let data;
+  try {
+    data = await readDataFile(dataFile);
+  } catch (readError) {
+    sendError(res, 400, readError.message);
+    return;
+  }
+
+  const updated = {
+    ...data,
+    practices: [...data.practices, { id: nextId(data.practices), ...practice }],
+  };
+  try {
+    await saveDataFile(dataFile, updated);
+  } catch {
+    sendError(res, 500, "The data file could not be saved.");
+    return;
+  }
+  sendJson(res, 200, updated);
+}
+
+// PUT /api/practices/:id: edits a practice. Unknown id → 404. Reads the data
+// file on every request, saves atomically on success, and responds with the
+// full updated data. Errors change nothing.
+async function handleUpdatePractice(req, res, dataFile, idRaw) {
+  const body = await parseJsonBody(req, res);
+  if (body === null) {
+    return;
+  }
+
+  if (!isIntegerSegment(idRaw)) {
+    sendError(res, 400, "The practice id must be an integer.");
+    return;
+  }
+  const id = Number(idRaw);
+
+  const { practice, error } = validatePracticeBody(body);
+  if (error) {
+    sendError(res, 400, error);
+    return;
+  }
+
+  let data;
+  try {
+    data = await readDataFile(dataFile);
+  } catch (readError) {
+    sendError(res, 400, readError.message);
+    return;
+  }
+
+  const index = data.practices.findIndex((p) => p.id === id);
+  if (index === -1) {
+    sendError(res, 404, "Unknown practice id.");
+    return;
+  }
+
+  const practices = data.practices.map((p, i) =>
+    i === index ? { ...p, ...practice } : p
+  );
+  const updated = { ...data, practices };
+  try {
+    await saveDataFile(dataFile, updated);
+  } catch {
+    sendError(res, 500, "The data file could not be saved.");
+    return;
+  }
+  sendJson(res, 200, updated);
+}
+
+// DELETE /api/practices/:id: deletes a practice and its deliveries (cascade).
+// Unknown id → 404. Reads the data file on every request, saves atomically
+// on success, and responds with the full updated data. Errors change nothing.
+async function handleDeletePractice(req, res, dataFile, idRaw) {
+  // Keep the body guard consistent with POST even though DELETE has no body.
+  const rawBody = await readRequestBody(req);
+  if (rawBody === null) {
+    sendError(res, 400, "Request body is too large.");
+    return;
+  }
+
+  if (!isIntegerSegment(idRaw)) {
+    sendError(res, 400, "The practice id must be an integer.");
+    return;
+  }
+  const id = Number(idRaw);
+
+  let data;
+  try {
+    data = await readDataFile(dataFile);
+  } catch (readError) {
+    sendError(res, 400, readError.message);
+    return;
+  }
+
+  const exists = data.practices.some((p) => p.id === id);
+  if (!exists) {
+    sendError(res, 404, "Unknown practice id.");
+    return;
+  }
+
+  const updated = {
+    ...data,
+    practices: data.practices.filter((p) => p.id !== id),
+    deliveries: data.deliveries.filter((d) => d.practiceId !== id),
+  };
+  try {
+    await saveDataFile(dataFile, updated);
+  } catch {
+    sendError(res, 500, "The data file could not be saved.");
+    return;
+  }
+  sendJson(res, 200, updated);
+}
+
 export function createServer(dataFile = DEFAULT_DATA_FILE) {
   return createHttpServer(async (req, res) => {
     let pathname;
@@ -300,10 +604,40 @@ export function createServer(dataFile = DEFAULT_DATA_FILE) {
         await handleCreateDelivery(req, res, dataFile);
         return;
       }
+      if (req.method === "POST" && pathname === "/api/students") {
+        await handleCreateStudent(req, res, dataFile);
+        return;
+      }
+      if (req.method === "POST" && pathname === "/api/practices") {
+        await handleCreatePractice(req, res, dataFile);
+        return;
+      }
+      if (req.method === "PUT") {
+        const studentMatch = /^\/api\/students\/([^/]*)$/.exec(pathname);
+        if (studentMatch) {
+          await handleUpdateStudent(req, res, dataFile, studentMatch[1]);
+          return;
+        }
+        const practiceMatch = /^\/api\/practices\/([^/]*)$/.exec(pathname);
+        if (practiceMatch) {
+          await handleUpdatePractice(req, res, dataFile, practiceMatch[1]);
+          return;
+        }
+      }
       if (req.method === "DELETE") {
         const match = /^\/api\/deliveries\/([^/]*)\/([^/]*)$/.exec(pathname);
         if (match) {
           await handleDeleteDelivery(req, res, dataFile, match[1], match[2]);
+          return;
+        }
+        const studentMatch = /^\/api\/students\/([^/]*)$/.exec(pathname);
+        if (studentMatch) {
+          await handleDeleteStudent(req, res, dataFile, studentMatch[1]);
+          return;
+        }
+        const practiceMatch = /^\/api\/practices\/([^/]*)$/.exec(pathname);
+        if (practiceMatch) {
+          await handleDeletePractice(req, res, dataFile, practiceMatch[1]);
           return;
         }
       }

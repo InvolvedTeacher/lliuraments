@@ -80,6 +80,18 @@ export function isValidIsoDate(value) {
   return day <= maxDay;
 }
 
+// Returns the next integer id for a list of objects with an integer id
+// field: the maximum existing id + 1, or 1 when the array is empty.
+export function nextId(items) {
+  let max = 0;
+  for (const item of items) {
+    if (Number.isInteger(item.id) && item.id > max) {
+      max = item.id;
+    }
+  }
+  return max + 1;
+}
+
 // Converts a "YYYY-MM-DD" ISO date to "DD/MM/YYYY".
 export function formatDate(isoDate) {
   if (typeof isoDate !== "string") {
