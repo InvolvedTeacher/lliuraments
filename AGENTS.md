@@ -1,6 +1,6 @@
 # AGENTS.md
 
-This document describes the OpenCode harness for the **Lliuraments** project: a single-user web app where one teacher tracks project submissions across a class. See `PLAN.md` for the full plan.
+This document describes the OpenCode harness for the **Lliuraments** project: a single-user web app where one teacher tracks project submissions across a class, plus a command-line interface (CLI) that answers questions about the same data using function calling. See `PLAN.md` for the full plan.
 
 ## When to run the task workflow
 
@@ -40,13 +40,14 @@ Defined in `.agents/skills/`:
 
 - `server.js` at the repository root: HTTP server using only Node modules (`node:http`, `node:fs`, `node:path`, …). It serves the files in `webs/` and a JSON API under `/api`. It exports `createServer(dataFile)` without listening; it listens only when run directly.
 - `webs/`: the whole web. `index.html` (the page), `styles.css` (all styles), `main.js` (DOM code), `lliuraments.js` (pure logic, shared by the page, the server, and the tests). No web file lives at the repository root.
+- `cli/`: a minimal Node.js CLI (Node.js 20+, ES modules, no dependencies, no web server), separate from the web app. It answers questions about the deliveries using OpenAI-compatible function calling: `src/app.js` (entry point: loads the settings, reads the question from the command line, runs the function-calling loop), `src/tools.js` (local tool functions over `data/lliuraments.json` and their definitions), `src/llm.js` (the model call). It has its own `package.json` with a `start` script (`node ./src/app.js`); run it with `npm start -- "question"` from `cli/`.
+- `cli/settings.env`: the CLI settings (`OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `TEMPERATURE`, `MAX_TOKENS`); git-ignored by the `*.env` rule. `cli/settings.env.example` is the committed template.
 - `data/lliuraments.json`: the persisted data.
 - `tasks/`: one Markdown file per task (`T01-…` … `T06-…`), each with its goal, context, acceptance criteria and "Do not" limits.
 - `tests/`: the tests (`lliuraments.test.mjs`, `api.test.mjs`).
 - `.agents/`: the harness (agents, commands, skills). `.opencode` is a symlink to it; always write to `.agents/`.
 - `opencode.json`: the OpenCode configuration (default agent `build`; `git push` asks for confirmation).
-- `package.json`: no dependencies; scripts `test` (`node --test`) and `start` (`node server.js`).
-- The application starts with `npm start` and opens at http://localhost:3000.
+- `package.json`: no dependencies; scripts `test` (`node --test`) and `start` (`node server.js`). The web app starts with `npm start` at the repository root and opens at http://localhost:3000.
 
 ## Validation
 
@@ -54,10 +55,11 @@ Defined in `.agents/skills/`:
 - A task is only "done" if all tests pass.
 - The reviewer runs `npm test` and includes its full output in the report.
 - No test may modify `data/lliuraments.json`; API tests start `createServer` on port 0 with a temporary copy of the data.
-- Nobody runs `npm start`: it never finishes.
+- Nobody runs `npm start` at the repository root: it never finishes.
+- The CLI has no tests; it is validated by running it (`npm start -- "question"` from `cli/`) and checking its output.
 
 ## Language
 
 - Everything in the harness (agents, commands, skills, and this `AGENTS.md`), the code, the comments, the names of files and functions, the JSON keys, `PLAN.md`, the tasks, and the commit messages are always written in **English**, even when the user writes in Catalan.
-- The only exceptions are the text the user sees on the web and `README.md`, which are in **Catalan**.
+- The only exceptions are the text the user sees on the web and the root `README.md`, which are in **Catalan**. (`cli/README.md` is in English, like the rest of the CLI.)
 - Responses to the user are written in the user's language.
