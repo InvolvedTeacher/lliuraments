@@ -92,6 +92,28 @@ export function nextId(items) {
   return max + 1;
 }
 
+// Returns the students whose name contains the query as a partial match,
+// case- and accent-insensitive (both sides are normalized with NFD and the
+// combining marks are stripped). An empty or whitespace-only query returns
+// all students. The input array is never mutated.
+export function filterStudents(students, query) {
+  const normalizedQuery = String(query ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+  if (normalizedQuery === "") {
+    return students.slice();
+  }
+  return students.filter((student) => {
+    const name = String(student.name ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+    return name.includes(normalizedQuery);
+  });
+}
+
 // Converts a "YYYY-MM-DD" ISO date to "DD/MM/YYYY".
 export function formatDate(isoDate) {
   if (typeof isoDate !== "string") {

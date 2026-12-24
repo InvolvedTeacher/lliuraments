@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   cellState,
   daysUntil,
+  filterStudents,
   formatDate,
   isValidIsoDate,
   nextId,
@@ -157,4 +158,53 @@ test("nextId: non-contiguous ids → max + 1", () => {
 
 test("nextId: single item → id + 1", () => {
   assert.equal(nextId([{ id: 5 }]), 6);
+});
+
+// filterStudents tests
+const students = [
+  { id: 1, name: "Núria Vidal" },
+  { id: 2, name: "Marc Puig" },
+  { id: 3, name: "Laia Bosch" },
+  { id: 4, name: "Jordi Soler" },
+];
+
+test("filterStudents: empty query → all students", () => {
+  assert.deepEqual(filterStudents(students, ""), students);
+});
+
+test("filterStudents: whitespace-only query → all students", () => {
+  assert.deepEqual(filterStudents(students, "   "), students);
+});
+
+test("filterStudents: partial match", () => {
+  const result = filterStudents(students, "ia");
+  assert.deepEqual(result.map((s) => s.name), ["Núria Vidal", "Laia Bosch"]);
+});
+
+test("filterStudents: case-insensitive match", () => {
+  const result = filterStudents(students, "MARC");
+  assert.deepEqual(result.map((s) => s.name), ["Marc Puig"]);
+});
+
+test("filterStudents: accent-insensitive match (nuria matches Núria Vidal)", () => {
+  const result = filterStudents(students, "nuria");
+  assert.deepEqual(result.map((s) => s.name), ["Núria Vidal"]);
+});
+
+test("filterStudents: no match → empty array", () => {
+  assert.deepEqual(filterStudents(students, "zzz"), []);
+});
+
+test("filterStudents: original order preserved", () => {
+  // "r" matches ids 1, 2 and 4 (non-contiguous), in their original order.
+  const result = filterStudents(students, "r");
+  assert.deepEqual(result.map((s) => s.id), [1, 2, 4]);
+});
+
+test("filterStudents: input array not mutated", () => {
+  const input = students.map((s) => ({ ...s }));
+  const snapshot = input.map((s) => ({ ...s }));
+  filterStudents(input, "nuria");
+  assert.deepEqual(input, snapshot);
+  assert.equal(input.length, 4);
 });

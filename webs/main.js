@@ -4,6 +4,7 @@
 import {
   cellState,
   daysUntil,
+  filterStudents,
   formatDate,
   isValidIsoDate,
   practiceTotals,
@@ -41,6 +42,8 @@ const addStudentGroupInput = document.getElementById("add-student-group");
 const addPracticeForm = document.getElementById("add-practice-form");
 const addPracticeTitleInput = document.getElementById("add-practice-title-input");
 const addPracticeDueDateInput = document.getElementById("add-practice-due-date");
+const studentFilterInput = document.getElementById("student-filter");
+const noMatchMessage = document.getElementById("no-match-message");
 
 // The (studentId, practiceId) pair currently being marked, or null.
 let pendingTarget = null;
@@ -52,6 +55,10 @@ let editTarget = null;
 let deleteTarget = null;
 // The last data received from the server, used to fill the edit dialog.
 let currentData = { practices: [], students: [], deliveries: [] };
+// The current name filter for the students grid. It survives re-renders:
+// every render applies it to the rows, so the filter stays active after
+// data changes.
+let studentFilterQuery = "";
 
 function showMessage(text) {
   statusMessage.textContent = text;
@@ -193,7 +200,12 @@ function renderGrid(data) {
   }
   thead.append(totalsRow);
 
-  for (const student of students) {
+  // The rows show only the students matching the name filter. The totals
+  // row above is always computed from all deliveries, so filtering never
+  // changes the per-practice totals.
+  const visibleStudents = filterStudents(students, studentFilterQuery);
+
+  for (const student of visibleStudents) {
     const row = document.createElement("tr");
     const nameCell = document.createElement("th");
     nameCell.scope = "row";
@@ -262,6 +274,12 @@ function renderGrid(data) {
     }
     tbody.append(row);
   }
+
+  // When the filter hides every row, the card shows the no-match message
+  // instead of an empty table body.
+  const noMatches = visibleStudents.length === 0 && students.length > 0;
+  noMatchMessage.hidden = !noMatches;
+  table.hidden = noMatches;
 
   if (students.length === 0 || practices.length === 0) {
     showMessage("Encara no hi ha dades de lliuraments.");
@@ -587,6 +605,12 @@ thead.addEventListener("click", (event) => {
   } else if (button.dataset.action === "practice-delete") {
     openDeleteDialog("practice", id);
   }
+});
+
+// Typing in the search field filters the rows without reloading the page.
+studentFilterInput.addEventListener("input", () => {
+  studentFilterQuery = studentFilterInput.value;
+  renderGrid(currentData);
 });
 
 deliveryForm.addEventListener("submit", saveDelivery);

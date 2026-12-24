@@ -92,3 +92,4 @@ Errors return `{ "error": "message" }` with proper status codes (400/404/409).
 4:[done] T04 Mark a delivery — tasks/T04-mark-a-delivery.md (depends on T01)
 5:[done] T05 Undo a delivery — tasks/T05-undo-a-delivery.md (depends on T04)
 6:[done] T06 Manage students and practices — tasks/T06-manage-students-and-practices.md (depends on T01)
+7:[done] T07 Filter the students table by name — tasks/T07-filter-students-by-name.md (depends on T01)

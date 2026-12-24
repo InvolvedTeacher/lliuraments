@@ -15,6 +15,10 @@
   <main>
     <section class="card" aria-labelledby="grid-title">
       <h2 id="grid-title">Lliuraments per alumne</h2>
+      <div class="grid-filter">
+        <label for="student-filter">Cerca per nom</label>
+        <input type="text" id="student-filter" name="student-filter">
+      </div>
       <p id="status-message" role="status">Carregant dades...</p>
       <div class="table-wrapper">
         <table id="grid">
@@ -22,6 +26,7 @@
           <tbody></tbody>
         </table>
       </div>
+      <p id="no-match-message" class="no-match-message" hidden>Cap alumne coincideix amb la cerca</p>
     </section>
 
     <section class="card" aria-labelledby="add-student-title">
