@@ -5,6 +5,7 @@ import {
   cellState,
   daysUntil,
   formatDate,
+  isValidIsoDate,
   practiceTotals,
   studentTotals,
 } from "../webs/lliuraments.js";
@@ -110,4 +111,35 @@ test("daysUntil: dueDate === today → 0", () => {
 
 test("daysUntil: past date → negative", () => {
   assert.equal(daysUntil("2026-03-10", "2026-03-15"), -5);
+});
+
+// isValidIsoDate tests
+test("isValidIsoDate: valid date → true", () => {
+  assert.equal(isValidIsoDate("2026-03-05"), true);
+  assert.equal(isValidIsoDate("2024-02-29"), true); // leap year
+  assert.equal(isValidIsoDate("2026-12-31"), true);
+});
+
+test("isValidIsoDate: wrong format → false", () => {
+  assert.equal(isValidIsoDate("05/03/2026"), false);
+  assert.equal(isValidIsoDate("2026-3-5"), false);
+  assert.equal(isValidIsoDate("26-03-05"), false);
+  assert.equal(isValidIsoDate("2026-03-05 "), false);
+  assert.equal(isValidIsoDate(""), false);
+});
+
+test("isValidIsoDate: non-string → false", () => {
+  assert.equal(isValidIsoDate(null), false);
+  assert.equal(isValidIsoDate(42), false);
+  assert.equal(isValidIsoDate(undefined), false);
+  assert.equal(isValidIsoDate({}), false);
+});
+
+test("isValidIsoDate: impossible calendar date → false", () => {
+  assert.equal(isValidIsoDate("2026-02-30"), false);
+  assert.equal(isValidIsoDate("2026-02-29"), false); // not a leap year
+  assert.equal(isValidIsoDate("2026-13-01"), false);
+  assert.equal(isValidIsoDate("2026-00-10"), false);
+  assert.equal(isValidIsoDate("2026-04-31"), false);
+  assert.equal(isValidIsoDate("2026-01-00"), false);
 });

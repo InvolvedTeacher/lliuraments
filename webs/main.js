@@ -5,6 +5,7 @@ import {
   cellState,
   daysUntil,
   formatDate,
+  isValidIsoDate,
   practiceTotals,
   studentTotals,
 } from "./lliuraments.js";
@@ -19,6 +20,13 @@ const statusMessage = document.getElementById("status-message");
 const table = document.getElementById("grid");
 const thead = table.tHead;
 const tbody = table.tBodies[0];
+const dialog = document.getElementById("delivery-dialog");
+const deliveryForm = document.getElementById("delivery-form");
+const deliveryDateInput = document.getElementById("delivery-date");
+const deliveryCancelButton = document.getElementById("delivery-cancel");
+
+// The (studentId, practiceId) pair currently being marked, or null.
+let pendingTarget = null;
 
 function showMessage(text) {
   statusMessage.textContent = text;
@@ -148,15 +156,30 @@ function renderGrid(data) {
       td.dataset.label = practice.title;
       const delivery = deliveryIndex.get(`${student.id}:${practice.id}`) ?? null;
       const state = cellState(delivery, practice);
-      const badge = document.createElement("span");
-      badge.className = `badge badge-${state}`;
-      badge.textContent = STATE_LABELS[state];
-      td.append(badge);
-      if (delivery && delivery.date) {
-        const date = document.createElement("span");
-        date.className = "cell-date";
-        date.textContent = formatDate(delivery.date);
-        td.append(date);
+      if (state === "pendent") {
+        // Pending cells are interactive: clicking opens the date picker.
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "cell-button cell-pending";
+        button.dataset.studentId = String(student.id);
+        button.dataset.practiceId = String(practice.id);
+        const badge = document.createElement("span");
+        badge.className = "badge badge-pendent";
+        badge.textContent = STATE_LABELS.pendent;
+        button.append(badge);
+        td.append(button);
+      } else {
+        // Locked cells: the state and the date are shown, no way to edit.
+        const badge = document.createElement("span");
+        badge.className = `badge badge-${state}`;
+        badge.textContent = STATE_LABELS[state];
+        td.append(badge);
+        if (delivery && delivery.date) {
+          const date = document.createElement("span");
+          date.className = "cell-date";
+          date.textContent = formatDate(delivery.date);
+          td.append(date);
+        }
       }
       row.append(td);
     }
@@ -193,5 +216,65 @@ async function loadData() {
     showMessage("No s'han pogut carregar les dades.");
   }
 }
+
+// Opens the date picker for a pending cell.
+function openDeliveryDialog(studentId, practiceId) {
+  pendingTarget = { studentId, practiceId };
+  deliveryDateInput.value = "";
+  dialog.showModal();
+  deliveryDateInput.focus();
+}
+
+function closeDeliveryDialog() {
+  pendingTarget = null;
+  dialog.close();
+}
+
+// Sends the delivery to the API and redraws the page with the data the
+// server responded with (no reload).
+async function saveDelivery(event) {
+  event.preventDefault();
+  if (!pendingTarget) {
+    return;
+  }
+  const date = deliveryDateInput.value;
+  if (!isValidIsoDate(date)) {
+    showMessage("No s'han pogut desar el lliurament.");
+    return;
+  }
+  const target = pendingTarget;
+  try {
+    const response = await fetch("/api/deliveries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        studentId: target.studentId,
+        practiceId: target.practiceId,
+        date,
+      }),
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const data = await response.json();
+    closeDeliveryDialog();
+    renderGrid(data);
+  } catch {
+    showMessage("No s'han pogut desar el lliurament.");
+  }
+}
+
+// Event delegation: only pending cells carry a button, so clicking a locked
+// cell does nothing.
+tbody.addEventListener("click", (event) => {
+  const button = event.target.closest("button.cell-pending");
+  if (!button) {
+    return;
+  }
+  openDeliveryDialog(Number(button.dataset.studentId), Number(button.dataset.practiceId));
+});
+
+deliveryForm.addEventListener("submit", saveDelivery);
+deliveryCancelButton.addEventListener("click", closeDeliveryDialog);
 
 loadData();

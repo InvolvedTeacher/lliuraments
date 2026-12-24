@@ -58,6 +58,28 @@ export function daysUntil(dueDate, today) {
   return Math.round((due.getTime() - reference.getTime()) / MS_PER_DAY);
 }
 
+// Returns true only when value is a string matching "YYYY-MM-DD" and a real
+// calendar date (e.g. "2026-02-30" is invalid, "2026-03-05" is valid).
+export function isValidIsoDate(value) {
+  if (typeof value !== "string") {
+    return false;
+  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) {
+    return false;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1) {
+    return false;
+  }
+  const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const isLeapYear = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const maxDay = month === 2 && isLeapYear ? 29 : daysInMonth[month - 1];
+  return day <= maxDay;
+}
+
 // Converts a "YYYY-MM-DD" ISO date to "DD/MM/YYYY".
 export function formatDate(isoDate) {
   if (typeof isoDate !== "string") {

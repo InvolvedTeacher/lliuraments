@@ -25,6 +25,18 @@
     </section>
   </main>
 
+  <dialog id="delivery-dialog" aria-labelledby="delivery-dialog-title">
+    <form id="delivery-form">
+      <h3 id="delivery-dialog-title">Marcar lliurament</h3>
+      <label for="delivery-date">Data de lliurament</label>
+      <input type="date" id="delivery-date" name="date" required>
+      <div class="dialog-actions">
+        <button type="submit" class="button-primary">Desar</button>
+        <button type="button" id="delivery-cancel" class="button-secondary">Cancel·lar</button>
+      </div>
+    </form>
+  </dialog>
+
   <footer class="site-footer">
     <p>Aplicació de seguiment de lliuraments de la classe.</p>
   </footer>

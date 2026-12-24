@@ -2,14 +2,17 @@
 // Uses only Node modules. Exports createServer(dataFile) without listening;
 // it listens only when run directly (node server.js).
 import { createServer as createHttpServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { existsSync, statSync } from "node:fs";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
+import { isValidIsoDate } from "./webs/lliuraments.js";
 
 const ROOT = resolve(fileURLToPath(import.meta.url), "..");
 const WEB_DIR = join(ROOT, "webs");
 const DEFAULT_DATA_FILE = join(ROOT, "data", "lliuraments.json");
+const MAX_BODY_BYTES = 100 * 1024; // Never accept bodies larger than 100 kB.
 
 const CONTENT_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -71,6 +74,39 @@ async function readDataFile(dataFile) {
   };
 }
 
+// Reads the request body as text, rejecting bodies larger than 100 kB.
+// The stream is always consumed fully; chunks beyond the limit are dropped.
+// Returns null when the body is too large (the caller answers 400).
+async function readRequestBody(req) {
+  const chunks = [];
+  let size = 0;
+  let tooLarge = false;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) {
+      tooLarge = true;
+      chunks.length = 0;
+    } else if (!tooLarge) {
+      chunks.push(chunk);
+    }
+  }
+  if (tooLarge) {
+    return null;
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+// Saves the data atomically: first to a temporary file in the same directory,
+// then renames it over the data file. The data is never kept in memory.
+async function saveDataFile(dataFile, data) {
+  const tempFile = join(
+    resolve(dataFile, ".."),
+    `.lliuraments-${randomUUID()}.tmp`
+  );
+  await writeFile(tempFile, JSON.stringify(data, null, 2) + "\n", "utf8");
+  await rename(tempFile, dataFile);
+}
+
 // Resolves a URL pathname to a file inside webs/. Returns null when the path
 // points outside webs/ (path traversal) or to a missing file.
 function resolveStaticFile(pathname) {
@@ -117,6 +153,74 @@ async function serveStaticFile(res, pathname) {
   res.end(body);
 }
 
+// POST /api/deliveries: marks a delivery. Reads the data file on every
+// request, validates the body, saves atomically on success, and responds
+// with the full updated data. Errors change nothing.
+async function handleCreateDelivery(req, res, dataFile) {
+  const rawBody = await readRequestBody(req);
+  if (rawBody === null) {
+    sendError(res, 400, "Request body is too large.");
+    return;
+  }
+
+  let body;
+  try {
+    body = JSON.parse(rawBody);
+  } catch {
+    sendError(res, 400, "Request body is not valid JSON.");
+    return;
+  }
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    sendError(res, 400, "Request body must be a JSON object.");
+    return;
+  }
+
+  const { studentId, practiceId, date } = body;
+  if (!Number.isInteger(studentId) || !Number.isInteger(practiceId)) {
+    sendError(res, 400, "studentId and practiceId must be integers.");
+    return;
+  }
+  if (!isValidIsoDate(date)) {
+    sendError(res, 400, "date must be a valid YYYY-MM-DD calendar date.");
+    return;
+  }
+
+  let data;
+  try {
+    data = await readDataFile(dataFile);
+  } catch (error) {
+    sendError(res, 400, error.message);
+    return;
+  }
+
+  const studentExists = data.students.some((s) => s.id === studentId);
+  const practiceExists = data.practices.some((p) => p.id === practiceId);
+  if (!studentExists || !practiceExists) {
+    sendError(res, 404, "Unknown studentId or practiceId.");
+    return;
+  }
+
+  const alreadyDelivered = data.deliveries.some(
+    (d) => d.studentId === studentId && d.practiceId === practiceId
+  );
+  if (alreadyDelivered) {
+    sendError(res, 409, "A delivery already exists for this pair.");
+    return;
+  }
+
+  const updated = {
+    ...data,
+    deliveries: [...data.deliveries, { studentId, practiceId, date }],
+  };
+  try {
+    await saveDataFile(dataFile, updated);
+  } catch {
+    sendError(res, 500, "The data file could not be saved.");
+    return;
+  }
+  sendJson(res, 200, updated);
+}
+
 export function createServer(dataFile = DEFAULT_DATA_FILE) {
   return createHttpServer(async (req, res) => {
     let pathname;
@@ -137,7 +241,11 @@ export function createServer(dataFile = DEFAULT_DATA_FILE) {
         }
         return;
       }
-      // No write endpoints in this task; any other /api route is unknown.
+      if (req.method === "POST" && pathname === "/api/deliveries") {
+        await handleCreateDelivery(req, res, dataFile);
+        return;
+      }
+      // Any other /api route is unknown.
       sendError(res, 404, "Unknown API route.");
       return;
     }
