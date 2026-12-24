@@ -1,7 +1,13 @@
 // Page glue: fetches the data from the API and renders the read-only grid.
 // All text that comes from the data is inserted with textContent.
 
-import { cellState, formatDate, studentTotals } from "./lliuraments.js";
+import {
+  cellState,
+  daysUntil,
+  formatDate,
+  practiceTotals,
+  studentTotals,
+} from "./lliuraments.js";
 
 const STATE_LABELS = {
   lliurat: "Lliurat",
@@ -47,6 +53,15 @@ function enrichDeliveries(deliveries, practices) {
   });
 }
 
+// Returns today's local date as "YYYY-MM-DD".
+function todayIso() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 function renderGrid(data) {
   const practices = Array.isArray(data.practices) ? data.practices : [];
   const students = Array.isArray(data.students) ? data.students : [];
@@ -78,6 +93,49 @@ function renderGrid(data) {
     headerRow.append(th);
   }
   thead.append(headerRow);
+
+  // Totals row under the practice headers: due date, delivery percentage
+  // and days remaining (or "Endarrerida" once the due date has passed).
+  const today = todayIso();
+  const totalsRow = document.createElement("tr");
+  totalsRow.className = "totals-row";
+  const totalsCorner = document.createElement("th");
+  totalsCorner.scope = "col";
+  totalsCorner.className = "totals-corner";
+  totalsRow.append(totalsCorner);
+  for (const practice of practices) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.className = "totals-cell";
+    const date = document.createElement("span");
+    date.className = "totals-date";
+    date.textContent = formatDate(practice.dueDate);
+    th.append(date);
+    const totals = practiceTotals(deliveries, practice.id, students.length);
+    const percentage = document.createElement("span");
+    percentage.className = "totals-percentage";
+    percentage.textContent = `${totals.percentage}% lliurat`;
+    th.append(percentage);
+    const days = document.createElement("span");
+    const daysLeft = daysUntil(practice.dueDate, today);
+    if (daysLeft < 0) {
+      days.className = "totals-days totals-overdue";
+      days.textContent = "Endarrerida";
+    } else {
+      days.className = "totals-days";
+      days.textContent = `Queden ${daysLeft} dies`;
+    }
+    th.append(days);
+    totalsRow.append(th);
+  }
+  // Empty cells keep the summary columns aligned with the header row.
+  for (const label of summaryHeaders) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.className = "summary-header totals-summary";
+    totalsRow.append(th);
+  }
+  thead.append(totalsRow);
 
   for (const student of students) {
     const row = document.createElement("tr");

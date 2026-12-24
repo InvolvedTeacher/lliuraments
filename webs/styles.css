@@ -145,6 +145,29 @@ tbody th[scope="row"] {
   font-variant-numeric: tabular-nums;
 }
 
+/* Totals row under the practice headers: date, percentage and days. */
+.totals-row th {
+  padding: var(--space-1) 0;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--color-text-muted);
+  border-bottom: 2px solid var(--color-border);
+}
+
+.totals-cell span {
+  display: block;
+}
+
+.totals-percentage {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.totals-overdue {
+  font-weight: 600;
+  color: var(--color-late-text);
+}
+
 .site-footer {
   max-width: var(--max-width);
   margin: 0 auto;
@@ -158,6 +181,16 @@ tbody th[scope="row"] {
   thead th {
     max-width: 200px;
     white-space: normal;
+  }
+
+  .totals-row th {
+    padding: 0 var(--space-4) var(--space-2);
+    vertical-align: top;
+  }
+
+  .totals-cell span {
+    line-height: 1.4;
+    white-space: nowrap;
   }
 
   tbody th[scope="row"] {
@@ -213,6 +246,12 @@ tbody th[scope="row"] {
   /* Hide summary headers on mobile; only practice headers are visible. */
   .summary-header {
     display: none;
+  }
+
+  /* Totals row on mobile: small muted text under each practice title. */
+  .totals-row th {
+    padding: 0 0 var(--space-2);
+    border-bottom: none;
   }
 
   tbody tr {

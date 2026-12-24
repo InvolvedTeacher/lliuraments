@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { cellState, formatDate, studentTotals } from "../webs/lliuraments.js";
+import {
+  cellState,
+  daysUntil,
+  formatDate,
+  practiceTotals,
+  studentTotals,
+} from "../webs/lliuraments.js";
 
 const practice = { id: 1, title: "Calculator", dueDate: "2026-03-15" };
 
@@ -62,4 +68,46 @@ test("studentTotals: counts are integers", () => {
   assert.ok(Number.isInteger(totals.done));
   assert.ok(Number.isInteger(totals.late));
   assert.ok(Number.isInteger(totals.pending));
+});
+
+// practiceTotals tests
+const practiceDeliveries = [
+  { studentId: 1, practiceId: 1, date: "2026-03-12" },
+  { studentId: 2, practiceId: 1, date: "2026-03-13" },
+  { studentId: 3, practiceId: 1, date: "2026-03-14" },
+  { studentId: 1, practiceId: 2, date: "2026-03-18" },
+  // practiceId 3: no deliveries
+];
+
+test("practiceTotals: practice with some deliveries", () => {
+  const totals = practiceTotals(practiceDeliveries, 1, 5);
+  assert.equal(totals.delivered, 3);
+  assert.equal(totals.percentage, 60);
+  assert.ok(Number.isInteger(totals.delivered));
+  assert.ok(Number.isInteger(totals.percentage));
+});
+
+test("practiceTotals: practice with no deliveries", () => {
+  const totals = practiceTotals(practiceDeliveries, 3, 5);
+  assert.equal(totals.delivered, 0);
+  assert.equal(totals.percentage, 0);
+});
+
+test("practiceTotals: studentCount 0 → percentage 0", () => {
+  const totals = practiceTotals(practiceDeliveries, 1, 0);
+  assert.equal(totals.delivered, 3);
+  assert.equal(totals.percentage, 0);
+});
+
+// daysUntil tests
+test("daysUntil: future date → positive", () => {
+  assert.equal(daysUntil("2026-03-20", "2026-03-15"), 5);
+});
+
+test("daysUntil: dueDate === today → 0", () => {
+  assert.equal(daysUntil("2026-03-15", "2026-03-15"), 0);
+});
+
+test("daysUntil: past date → negative", () => {
+  assert.equal(daysUntil("2026-03-10", "2026-03-15"), -5);
 });

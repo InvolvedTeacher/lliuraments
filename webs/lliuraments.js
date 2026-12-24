@@ -38,6 +38,26 @@ export function studentTotals(deliveries, studentId, practiceCount) {
   return { done, late, pending };
 }
 
+// Computes per-practice totals: how many students delivered this practice
+// and the delivery percentage relative to the total number of students.
+// The percentage is 0 when studentCount is 0.
+export function practiceTotals(deliveries, practiceId, studentCount) {
+  const delivered = deliveries.filter((d) => d.practiceId === practiceId).length;
+  const percentage =
+    studentCount > 0 ? Math.round((delivered / studentCount) * 100) : 0;
+  return { delivered, percentage };
+}
+
+// Returns the integer number of days from `today` to `dueDate`, both given
+// as "YYYY-MM-DD". Negative when dueDate is before today, 0 when equal.
+// Uses UTC to avoid daylight-saving offsets.
+export function daysUntil(dueDate, today) {
+  const due = new Date(`${dueDate}T00:00:00Z`);
+  const reference = new Date(`${today}T00:00:00Z`);
+  const MS_PER_DAY = 24 * 60 * 60 * 1000;
+  return Math.round((due.getTime() - reference.getTime()) / MS_PER_DAY);
+}
+
 // Converts a "YYYY-MM-DD" ISO date to "DD/MM/YYYY".
 export function formatDate(isoDate) {
   if (typeof isoDate !== "string") {
