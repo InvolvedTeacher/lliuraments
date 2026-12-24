@@ -69,5 +69,6 @@ Defined in `.agents/skills/`:
 
 # MCPs
 - GitHub MCP: configured globally; the token is read from ~/.secrets/github_token. Never write the token in any file.
-- Playwright MCP: available to inspect, debug and interact with websites.
+- Playwright MCP: available to inspect, debug and interact with websites. Its artifacts go to `.playwright-mcp/` at the repository root, which is self-ignored (its own `.gitignore` contains `*`) and never committed.
+- Google Workspace MCPs: `gmail`, `google-docs`, `google-drive`, `google-sheets` and `google-slides`, available through the Code Mode runtime. They read and write Google Workspace files (for example, creating a spreadsheet that summarizes the deliveries from `data/lliuraments.json`).
 - deliveries MCP: local server in `.agents/mcp/deliveries/`, registered in `opencode.json`. It queries, adds and removes deliveries in `data/lliuraments.json` through the tools `list_pending`, `add_delivery` and `remove_delivery`, so the data file never needs manual editing.
