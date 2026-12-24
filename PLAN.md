@@ -15,14 +15,14 @@ A single-user web app for one teacher to track project submissions across a clas
 ├── webs/
 │   ├── index.html             # single page
 │   ├── styles.css             # design system, mobile-first, a11y (focus states, contrast)
-│   ├── app.js                 # page glue: DOM rendering, fetch calls, events
-│   └── logic.js               # pure domain logic, zero DOM/node imports — shared by app.js and tests
-└── test/
-    ├── logic.test.js          # unit tests for pure logic (node --test)
-    └── api.test.js            # HTTP tests: start server on an ephemeral port, hit /api with fetch
+│   ├── main.js                # page glue: DOM rendering, fetch calls, events
+│   └── lliuraments.js         # pure domain logic, zero DOM/node imports — shared by main.js, server.js and tests
+└── tests/
+    ├── lliuraments.test.mjs   # unit tests for pure logic (node:test + node:assert)
+    └── api.test.mjs           # HTTP tests: start server on an ephemeral port, hit /api with fetch
 ```
 
-Key constraint: `logic.js` is a plain ES module importable both by the browser (`<script type="module">`) and by Node tests — this is what makes the logic testable without installing anything.
+Key constraint: `webs/lliuraments.js` is a plain ES module importable both by the browser (`<script type="module">`) and by Node (server and tests) — this is what makes the logic testable without installing anything. No web file lives at the repository root: the page is `webs/index.html`, styles are `webs/styles.css`, DOM code is `webs/main.js`, and logic is `webs/lliuraments.js`.
 
 ## Data model
 
@@ -83,3 +83,9 @@ Errors return `{ "error": "message" }` with proper status codes (400/404/409).
 1. **`data/lliuraments.json` in git?** It's the app's data store, not source. I'd gitignore `data/` (the server creates the file/folder on first write) — but since you already have a `.gitignore`, tell me if you'd rather track it.
 2. **Empty `group` allowed?** I assume `group` is optional (empty string ok), `name`/`title`/`dueDate` required.
 3. **Seed data for development** — should I create a small `data/lliuraments.json` with a few students/practices so the table isn't empty while developing, or start with an empty file?
+
+## Tasks
+
+1:[done] T01 Read-only grid — tasks/T01-read-only-grid.md
+2:[ready] T02 Per-student totals — tasks/T02-per-student-totals.md (depends on T01)
+3:[ready] T03 Per-practice totals — tasks/T03-per-practice-totals.md (depends on T01)

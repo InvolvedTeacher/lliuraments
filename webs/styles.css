@@ -1,0 +1,237 @@
+/* Design system for the Lliuraments app. Mobile-first, no styles outside this file. */
+
+:root {
+  --color-bg: #f3f4f6;
+  --color-surface: #ffffff;
+  --color-border: #e5e7eb;
+  --color-text: #1f2937;
+  --color-text-muted: #6b7280;
+  --color-primary: #1d4ed8;
+  --color-done-bg: #dcfce7;
+  --color-done-text: #166534;
+  --color-late-bg: #fef3c7;
+  --color-late-text: #92400e;
+  --color-pending-bg: #f3f4f6;
+  --color-pending-text: #4b5563;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --max-width: 1280px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+}
+
+.site-header {
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.site-header h1 {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-4);
+  font-size: 1.5rem;
+}
+
+main {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: var(--space-4);
+}
+
+.card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+.card h2 {
+  margin: 0 0 var(--space-3);
+  font-size: 1.25rem;
+}
+
+#status-message {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  vertical-align: middle;
+}
+
+thead th {
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+  border-bottom: 2px solid var(--color-border);
+}
+
+tbody tr {
+  border-bottom: 1px solid var(--color-border);
+}
+
+tbody th[scope="row"] {
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge-lliurat {
+  background-color: var(--color-done-bg);
+  color: var(--color-done-text);
+}
+
+.badge-tard {
+  background-color: var(--color-late-bg);
+  color: var(--color-late-text);
+}
+
+.badge-pendent {
+  background-color: var(--color-pending-bg);
+  color: var(--color-pending-text);
+}
+
+.cell-date {
+  margin-left: var(--space-2);
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.site-footer {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+/* Density: from 700px the table is a compact grid. */
+@media (min-width: 700px) {
+  thead th {
+    max-width: 200px;
+    white-space: normal;
+  }
+
+  tbody th[scope="row"] {
+    max-width: 280px;
+    position: sticky;
+    left: 0;
+    background-color: var(--color-surface);
+  }
+
+  tbody td {
+    white-space: nowrap;
+  }
+
+  tbody tr {
+    height: 56px;
+  }
+}
+
+/* Mobile: below 700px the table becomes a card per student, CSS only. */
+@media (max-width: 699px) {
+  table,
+  thead,
+  tbody,
+  tr,
+  th,
+  td {
+    display: block;
+  }
+
+  thead {
+    margin-bottom: var(--space-4);
+  }
+
+  thead tr {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+    padding: var(--space-3);
+  }
+
+  thead th {
+    border: none;
+    padding: var(--space-1) 0;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  /* Hide the corner cell; only the practice headers are visible. */
+  thead th:first-child {
+    display: none;
+  }
+
+  tbody tr {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface);
+    margin-bottom: var(--space-4);
+    padding: var(--space-3);
+  }
+
+  tbody th[scope="row"] {
+    width: 100%;
+    padding: 0 0 var(--space-2);
+    border-bottom: 1px solid var(--color-border);
+    margin-bottom: var(--space-2);
+  }
+
+  tbody td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) 0;
+    border: none;
+  }
+
+  tbody td::before {
+    content: attr(data-label);
+    flex: 1 1 50%;
+    min-width: 0;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+  }
+
+  .cell-date {
+    margin-left: 0;
+  }
+}

@@ -1,0 +1,52 @@
+# AGENTS.md
+
+This document describes the OpenCode harness for the **Lliuraments** project: a single-user web app where one teacher tracks project submissions across a class. See `PLAN.md` for the full plan.
+
+## When to run the task workflow
+
+The task workflow runs **only** when the user invokes `/next-task` or explicitly asks to continue developing tasks.
+
+With normal prompts (greetings, questions, debugging, small fixes), respond normally and do **not** touch the "## Tasks" section of `PLAN.md`.
+
+## Task workflow
+
+- Tasks are Markdown files in `tasks/`, one file per task, each with its acceptance criteria.
+- The "## Tasks" section of `PLAN.md` is the single source of truth for the order and the status of every task. Statuses: `N:[backlog]`, `N:[ready]`, `N:[in progress]`, `N:[in review]`, `N:[done]`.
+- `/next-task` picks the highest-priority `[ready]` task (the lowest N), implements **only that task**, verifies its acceptance criteria, marks it done only when every criterion passes, and makes one commit `TXX: <title>`. It never works on more than one task per run.
+
+## Agents
+
+Defined in `.agents/agents/`:
+
+- **orchestrator** (primary): coordinates one task at a time. Picks the first ready task, delegates to the programmer and the reviewer, and marks it done only when every acceptance criterion passes. The only agent that edits `PLAN.md`, and only its "## Tasks" section. It makes the commit itself.
+- **programmer** (subagent): implements exactly one task with small, dependency-free changes and reports the files it changed. Never edits `PLAN.md` or `tasks/`.
+- **reviewer** (subagent): reviews the files changed by one task, checks every acceptance criterion, and runs the tests. Never edits files.
+
+## Skills
+
+Defined in `.agents/skills/`:
+
+- **project-design**: design rules for the pages, so they look like a finished product and not a prototype. Load it whenever HTML or CSS is written or changed.
+- **code-review**: review checklist for changes in this application. The reviewer loads it always, before validating a task.
+
+## Project structure
+
+- `server.js` at the repository root: HTTP server using only Node modules (`node:http`, `node:fs`, `node:path`, …). It serves the files in `webs/` and a JSON API under `/api`. It exports `createServer(dataFile)` without listening; it listens only when run directly.
+- `webs/`: the whole web. `index.html` (the page), `styles.css` (all styles), `main.js` (DOM code), `lliuraments.js` (pure logic, shared by the page, the server, and the tests). No web file lives at the repository root.
+- `data/lliuraments.json`: the persisted data.
+- `tests/`: the tests (`lliuraments.test.mjs`, `api.test.mjs`).
+- The application starts with `npm start` and opens at http://localhost:3000.
+
+## Validation
+
+- `npm test` runs `node --test` over the tests in `tests/`.
+- A task is only "done" if all tests pass.
+- The reviewer runs `npm test` and includes its full output in the report.
+- No test may modify `data/lliuraments.json`; API tests start `createServer` on port 0 with a temporary copy of the data.
+- Nobody runs `npm start`: it never finishes.
+
+## Language
+
+- Everything in the harness (agents, commands, skills, and this `AGENTS.md`), the code, the comments, the names of files and functions, the JSON keys, `PLAN.md`, the tasks, and the commit messages are always written in **English**, even when the user writes in Catalan.
+- The only exceptions are the text the user sees on the web and `README.md`, which are in **Catalan**.
+- Responses to the user are written in the user's language.
