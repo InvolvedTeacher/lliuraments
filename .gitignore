@@ -3,4 +3,5 @@ data/
 keys.env
 *.env
 node_modules/
+.rag/
 .DS_Store
