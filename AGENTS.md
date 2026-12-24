@@ -43,10 +43,12 @@ Defined in `.agents/skills/`:
 - `cli/`: a minimal Node.js CLI (Node.js 20+, ES modules, no dependencies, no web server), separate from the web app. It answers questions about the deliveries using OpenAI-compatible function calling: `src/app.js` (entry point: loads the settings, reads the question from the command line, runs the function-calling loop), `src/tools.js` (local tool functions over `data/lliuraments.json` and their definitions), `src/llm.js` (the model call). It has its own `package.json` with a `start` script (`node ./src/app.js`); run it with `npm start -- "question"` from `cli/`.
 - `cli/settings.env`: the CLI settings (`OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `TEMPERATURE`, `MAX_TOKENS`); git-ignored by the `*.env` rule. `cli/settings.env.example` is the committed template.
 - `data/lliuraments.json`: the persisted data.
-- `tasks/`: one Markdown file per task (`T01-…` … `T06-…`), each with its goal, context, acceptance criteria and "Do not" limits.
+- `tasks/`: one Markdown file per task (`T01-…` … `T07-…`), each with its goal, context, acceptance criteria and "Do not" limits.
 - `tests/`: the tests (`lliuraments.test.mjs`, `api.test.mjs`).
-- `.agents/`: the harness (agents, commands, skills). `.opencode` is a symlink to it; always write to `.agents/`.
-- `opencode.json`: the OpenCode configuration (default agent `build`; `git push` asks for confirmation).
+- `.agents/`: the harness (agents, commands, skills, MCP servers). `.opencode` is a symlink to it; always write to `.agents/`.
+- `.agents/mcp/deliveries/`: a local MCP server (ES modules, dependencies only `@modelcontextprotocol/sdk` and `zod`) exposing the tools `list_pending`, `add_delivery` and `remove_delivery` over `data/lliuraments.json`. `server.js` (the server; the pure logic is exported and takes the data as a parameter), `server.test.js` (tests with `node:test`/`node:assert` over sample data), its own `package.json` with a `test` script (`node --test`), and `README.md`. The data file path is resolved from `server.js` via `import.meta.url`, not from the cwd.
+- `docs/`: `docs/captures/` holds screenshots of the app (e.g. `lliuraments.png`).
+- `opencode.json`: the OpenCode configuration (default agent `build`; `git push` asks for confirmation; registers the local `deliveries` MCP server with `["node", ".agents/mcp/deliveries/server.js"]`).
 - `package.json`: no dependencies; scripts `test` (`node --test`) and `start` (`node server.js`). The web app starts with `npm start` at the repository root and opens at http://localhost:3000.
 
 ## Validation
@@ -57,9 +59,15 @@ Defined in `.agents/skills/`:
 - No test may modify `data/lliuraments.json`; API tests start `createServer` on port 0 with a temporary copy of the data.
 - Nobody runs `npm start` at the repository root: it never finishes.
 - The CLI has no tests; it is validated by running it (`npm start -- "question"` from `cli/`) and checking its output.
+- The `deliveries` MCP server has its own tests, run with `npm --prefix .agents/mcp/deliveries test` (or `npm test` from `.agents/mcp/deliveries/`). They use sample data defined in the test file and never read or modify `data/lliuraments.json`.
 
 ## Language
 
 - Everything in the harness (agents, commands, skills, and this `AGENTS.md`), the code, the comments, the names of files and functions, the JSON keys, `PLAN.md`, the tasks, and the commit messages are always written in **English**, even when the user writes in Catalan.
 - The only exceptions are the text the user sees on the web and the root `README.md`, which are in **Catalan**. (`cli/README.md` is in English, like the rest of the CLI.)
 - Responses to the user are written in the user's language.
+
+# MCPs
+- GitHub MCP: configured globally; the token is read from ~/.secrets/github_token. Never write the token in any file.
+- Playwright MCP: available to inspect, debug and interact with websites.
+- deliveries MCP: local server in `.agents/mcp/deliveries/`, registered in `opencode.json`. It queries, adds and removes deliveries in `data/lliuraments.json` through the tools `list_pending`, `add_delivery` and `remove_delivery`, so the data file never needs manual editing.
