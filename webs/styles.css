@@ -134,6 +134,17 @@ tbody th[scope="row"] {
   white-space: nowrap;
 }
 
+.summary-header {
+  text-align: center;
+  min-width: 70px;
+}
+
+.summary-cell {
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .site-footer {
   max-width: var(--max-width);
   margin: 0 auto;
@@ -196,6 +207,11 @@ tbody th[scope="row"] {
 
   /* Hide the corner cell; only the practice headers are visible. */
   thead th:first-child {
+    display: none;
+  }
+
+  /* Hide summary headers on mobile; only practice headers are visible. */
+  .summary-header {
     display: none;
   }
 

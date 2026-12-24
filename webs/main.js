@@ -1,7 +1,7 @@
 // Page glue: fetches the data from the API and renders the read-only grid.
 // All text that comes from the data is inserted with textContent.
 
-import { cellState, formatDate } from "./lliuraments.js";
+import { cellState, formatDate, studentTotals } from "./lliuraments.js";
 
 const STATE_LABELS = {
   lliurat: "Lliurat",
@@ -31,11 +31,28 @@ function buildDeliveryIndex(deliveries) {
   return index;
 }
 
+// Enriches deliveries with the practice's dueDate so studentTotals can
+// determine done vs late without needing the full practices array.
+function enrichDeliveries(deliveries, practices) {
+  const practiceIndex = new Map();
+  for (const practice of practices) {
+    practiceIndex.set(practice.id, practice);
+  }
+  return deliveries.map((delivery) => {
+    const practice = practiceIndex.get(delivery.practiceId);
+    return {
+      ...delivery,
+      dueDate: practice ? practice.dueDate : null,
+    };
+  });
+}
+
 function renderGrid(data) {
   const practices = Array.isArray(data.practices) ? data.practices : [];
   const students = Array.isArray(data.students) ? data.students : [];
   const deliveries = Array.isArray(data.deliveries) ? data.deliveries : [];
   const deliveryIndex = buildDeliveryIndex(deliveries);
+  const enrichedDeliveries = enrichDeliveries(deliveries, practices);
 
   thead.replaceChildren();
   tbody.replaceChildren();
@@ -49,6 +66,15 @@ function renderGrid(data) {
     const th = document.createElement("th");
     th.scope = "col";
     th.textContent = practice.title;
+    headerRow.append(th);
+  }
+  // Summary columns
+  const summaryHeaders = ["Lliurat", "Tard", "Pendent"];
+  for (const label of summaryHeaders) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.className = "summary-header";
+    th.textContent = label;
     headerRow.append(th);
   }
   thead.append(headerRow);
@@ -74,6 +100,16 @@ function renderGrid(data) {
         date.textContent = formatDate(delivery.date);
         td.append(date);
       }
+      row.append(td);
+    }
+    // Summary cells
+    const totals = studentTotals(enrichedDeliveries, student.id, practices.length);
+    const summaryValues = [totals.done, totals.late, totals.pending];
+    for (let i = 0; i < summaryValues.length; i++) {
+      const td = document.createElement("td");
+      td.className = "summary-cell";
+      td.dataset.label = summaryHeaders[i];
+      td.textContent = summaryValues[i];
       row.append(td);
     }
     tbody.append(row);

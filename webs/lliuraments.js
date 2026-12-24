@@ -15,6 +15,29 @@ export function cellState(delivery, practice) {
   return delivery.date <= practice.dueDate ? "lliurat" : "tard";
 }
 
+// Computes per-student totals: how many practices delivered on time, late,
+// and still pending. Each delivery must carry its practice's dueDate.
+export function studentTotals(deliveries, studentId, practiceCount) {
+  const studentDeliveries = deliveries.filter((d) => d.studentId === studentId);
+
+  let done = 0;
+  let late = 0;
+
+  for (const delivery of studentDeliveries) {
+    if (delivery.date && delivery.dueDate) {
+      if (delivery.date <= delivery.dueDate) {
+        done++;
+      } else {
+        late++;
+      }
+    }
+  }
+
+  const pending = practiceCount - done - late;
+
+  return { done, late, pending };
+}
+
 // Converts a "YYYY-MM-DD" ISO date to "DD/MM/YYYY".
 export function formatDate(isoDate) {
   if (typeof isoDate !== "string") {

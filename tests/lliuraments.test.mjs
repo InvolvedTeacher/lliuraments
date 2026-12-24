@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { cellState, formatDate } from "../webs/lliuraments.js";
+import { cellState, formatDate, studentTotals } from "../webs/lliuraments.js";
 
 const practice = { id: 1, title: "Calculator", dueDate: "2026-03-15" };
 
@@ -26,4 +26,40 @@ test("cellState: date > dueDate → tard", () => {
 
 test("formatDate: 2026-03-05 → 05/03/2026", () => {
   assert.equal(formatDate("2026-03-05"), "05/03/2026");
+});
+
+// studentTotals tests
+const practices = [
+  { id: 1, title: "Calculator", dueDate: "2026-03-15" },
+  { id: 2, title: "Portafoli", dueDate: "2026-03-20" },
+  { id: 3, title: "API REST", dueDate: "2026-03-25" },
+];
+
+const deliveries = [
+  { studentId: 1, practiceId: 1, date: "2026-03-12", dueDate: "2026-03-15" }, // on time
+  { studentId: 1, practiceId: 2, date: "2026-03-22", dueDate: "2026-03-20" }, // late
+  // practiceId 3: no delivery → pending
+];
+
+test("studentTotals: mixed student (done + late + pending)", () => {
+  const totals = studentTotals(deliveries, 1, 3);
+  assert.equal(totals.done, 1);
+  assert.equal(totals.late, 1);
+  assert.equal(totals.pending, 1);
+  assert.equal(totals.done + totals.late + totals.pending, 3);
+});
+
+test("studentTotals: student with no deliveries", () => {
+  const totals = studentTotals(deliveries, 999, 3);
+  assert.equal(totals.done, 0);
+  assert.equal(totals.late, 0);
+  assert.equal(totals.pending, 3);
+  assert.equal(totals.done + totals.late + totals.pending, 3);
+});
+
+test("studentTotals: counts are integers", () => {
+  const totals = studentTotals(deliveries, 1, 3);
+  assert.ok(Number.isInteger(totals.done));
+  assert.ok(Number.isInteger(totals.late));
+  assert.ok(Number.isInteger(totals.pending));
 });
