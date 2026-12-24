@@ -4,7 +4,7 @@ This document describes the OpenCode harness for the **Lliuraments** project: a 
 
 ## When to run the task workflow
 
-The task workflow runs **only** when the user invokes `/next-task` or explicitly asks to continue developing tasks.
+The task workflow runs **only** when the user invokes `/next-task` or `/run-tasks`, or explicitly asks to continue developing tasks.
 
 With normal prompts (greetings, questions, debugging, small fixes), respond normally and do **not** touch the "## Tasks" section of `PLAN.md`.
 
@@ -22,6 +22,13 @@ Defined in `.agents/agents/`:
 - **programmer** (subagent): implements exactly one task with small, dependency-free changes and reports the files it changed. Never edits `PLAN.md` or `tasks/`.
 - **reviewer** (subagent): reviews the files changed by one task, checks every acceptance criterion, and runs the tests. Never edits files.
 
+## Commands
+
+Defined in `.agents/commands/`:
+
+- **/next-task**: implements and validates the highest-priority `[ready]` task in PLAN.md. One task only.
+- **/run-tasks**: runs `/next-task` in a loop, one task per cycle, until there are no `[ready]` tasks, a cycle fails, or the limit is reached (10 completed tasks if no number is given). It prints a summary at the end.
+
 ## Skills
 
 Defined in `.agents/skills/`:
@@ -34,7 +41,11 @@ Defined in `.agents/skills/`:
 - `server.js` at the repository root: HTTP server using only Node modules (`node:http`, `node:fs`, `node:path`, …). It serves the files in `webs/` and a JSON API under `/api`. It exports `createServer(dataFile)` without listening; it listens only when run directly.
 - `webs/`: the whole web. `index.html` (the page), `styles.css` (all styles), `main.js` (DOM code), `lliuraments.js` (pure logic, shared by the page, the server, and the tests). No web file lives at the repository root.
 - `data/lliuraments.json`: the persisted data.
+- `tasks/`: one Markdown file per task (`T01-…` … `T06-…`), each with its goal, context, acceptance criteria and "Do not" limits.
 - `tests/`: the tests (`lliuraments.test.mjs`, `api.test.mjs`).
+- `.agents/`: the harness (agents, commands, skills). `.opencode` is a symlink to it; always write to `.agents/`.
+- `opencode.json`: the OpenCode configuration (default agent `build`; `git push` asks for confirmation).
+- `package.json`: no dependencies; scripts `test` (`node --test`) and `start` (`node server.js`).
 - The application starts with `npm start` and opens at http://localhost:3000.
 
 ## Validation
